@@ -125,25 +125,35 @@
     }, 15000);
 
     // ---- API呼び出し ----
-    // GASのdoGetは302リダイレクトを返すため redirect:'follow' で追従し、
+    // GASは302リダイレクトを返すため redirect:'follow' で追従し、
     // text()で受けてからJSON.parseする(Content-Typeに依存しない)
+    function readJson(res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text().then(function (text) {
+        try {
+          return JSON.parse(text);
+        } catch (e) {
+          throw new Error('JSON解析失敗: ' + text.substring(0, 80));
+        }
+      });
+    }
+    // 本人確認のため、LINE から受け取った ID トークンを一緒に送る(POST。URL には載せない)。
+    // サーバーが前の版(action=card を知らない)のときだけ、従来の GET で取り直す
     function callApi(uid) {
       setStep('API呼び出し(fetch)');
-      return fetch(API_URL + '?action=card&uid=' + encodeURIComponent(uid), {
-        method: 'GET',
-        redirect: 'follow',
-      })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.text();
-        })
-        .then(function (text) {
-          try {
-            return JSON.parse(text);
-          } catch (e) {
-            throw new Error('JSON解析失敗: ' + text.substring(0, 80));
-          }
+      var idToken = '';
+      try { idToken = liff.getIDToken() || ''; } catch (e) { idToken = ''; }
+      var body = { action: 'card', uid: uid };
+      if (idToken) body.id_token = idToken;
+      return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), redirect: 'follow' })
+        .then(readJson)
+        .then(function (json) {
+          if (json && json.ok === false && json.code === 'AUTH') return callApiOld(uid);
+          return json;
         });
+    }
+    function callApiOld(uid) {
+      return fetch(API_URL + '?action=card&uid=' + encodeURIComponent(uid), { method: 'GET', redirect: 'follow' }).then(readJson);
     }
 
     function render(json) {

@@ -114,6 +114,7 @@
 
     var userId = '';
     var idToken = '';
+    var session = '';   // 確認済みの控え(開いた時に本人確認が通ると GAS が渡す。送信のときに一緒に送る)
     var INIT = null;      // kaifuku_init の data
     var EP = null;        // 選択中のエピソード
     var A = blankAnswers();
@@ -146,7 +147,7 @@
     function identity() {
       var o = { mode: MODE };
       if (MODE === 'clinic') { o.token = TOKEN; }
-      else { o.uid = userId; if (idToken) o.id_token = idToken; }
+      else { o.uid = userId; if (idToken) o.id_token = idToken; if (session) o.session = session; }
       return o;
     }
     function callApi(body) {
@@ -163,6 +164,8 @@
       callApi({ action: 'kaifuku_init', campaign: campaign, timing: timing }).then(function (r) {
         if (!r || !r.ok) { throw Object.assign(new Error((r && r.error) || '読み込めませんでした'), { code: r && r.code }); }
         INIT = r.data;
+        // フォームを長く開いていて ID トークンの期限が切れても、送信を断られないようにする
+        if (INIT && INIT.session) session = String(INIT.session);
         if (INIT.early) { return renderEarly(INIT); } // 来院前ゲート: 次回予約が1週間より先 → 案内のみ(回答は記録しない)
         if (INIT.all_answered) { return renderAnswered(); }
         if (INIT.short_form) { EP = null; return renderStep('q1'); } // 旧2問版と同じ Q1(汎用ラベル)+Q6

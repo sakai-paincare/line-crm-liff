@@ -161,12 +161,16 @@
       btn.textContent = '送信中…';
       // MKハブを経由せずGASのdoPostへ直接送信。
       // Content-Type: text/plain でプリフライト(OPTIONS)を回避する
+      // 本人確認のため、LINE から受け取った ID トークンを一緒に送る(取れなければ uid だけで送る)
+      var idToken = '';
+      try { idToken = liff.getIDToken() || ''; } catch (e) { idToken = ''; }
       fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({
           action: 'consult_submit',
           uid: userId,
+          id_token: idToken,
           tab: tab,
           part: part, course: course, concern: concern,
         }),
